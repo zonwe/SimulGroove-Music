@@ -64,6 +64,11 @@ services:
       OnlineMusic__AllowedSources__2: "${ONLINE_MUSIC_SOURCE_2:-}"
       OnlineMusic__AllowedSources__3: "${ONLINE_MUSIC_SOURCE_3:-}"
       OnlineMusic__AllowedSources__4: "${ONLINE_MUSIC_SOURCE_4:-}"
+      OnlineMusic__AllowedSources__5: "${ONLINE_MUSIC_SOURCE_5:-}"
+      OnlineMusic__AllowedSources__6: "${ONLINE_MUSIC_SOURCE_6:-}"
+      OnlineMusic__AllowedSources__7: "${ONLINE_MUSIC_SOURCE_7:-}"
+      OnlineMusic__AllowedSources__8: "${ONLINE_MUSIC_SOURCE_8:-}"
+      OnlineMusic__AllowedSources__9: "${ONLINE_MUSIC_SOURCE_9:-}"
     volumes:
       - type: bind
         source: "${MUSIC_SERVER_LIBRARY_PATH:?Set MUSIC_SERVER_LIBRARY_PATH to an existing host directory}"

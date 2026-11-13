@@ -23,8 +23,13 @@ services:
       OnlineMusic__AllowedSources__0: "${ONLINE_MUSIC_SOURCE_0:-netease}"
       OnlineMusic__AllowedSources__1: "${ONLINE_MUSIC_SOURCE_1:-kugou}"
       OnlineMusic__AllowedSources__2: "${ONLINE_MUSIC_SOURCE_2:-kuwo}"
-      OnlineMusic__AllowedSources__3: "${ONLINE_MUSIC_SOURCE_3:-}"
-      OnlineMusic__AllowedSources__4: "${ONLINE_MUSIC_SOURCE_4:-}"
+      OnlineMusic__AllowedSources__3: "${ONLINE_MUSIC_SOURCE_3:-qq}"
+      OnlineMusic__AllowedSources__4: "${ONLINE_MUSIC_SOURCE_4:-migu}"
+      OnlineMusic__AllowedSources__5: "${ONLINE_MUSIC_SOURCE_5:-bilibili}"
+      OnlineMusic__AllowedSources__6: "${ONLINE_MUSIC_SOURCE_6:-joox}"
+      OnlineMusic__AllowedSources__7: "${ONLINE_MUSIC_SOURCE_7:-fivesing}"
+      OnlineMusic__AllowedSources__8: "${ONLINE_MUSIC_SOURCE_8:-}"
+      OnlineMusic__AllowedSources__9: "${ONLINE_MUSIC_SOURCE_9:-}"
     volumes:
       - music-api-data:/data
       - music-api-keys:/home/music-api/.aspnet/DataProtection-Keys
