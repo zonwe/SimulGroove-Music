@@ -6,9 +6,9 @@
 
 ## 1. 结论摘要
 
-1. **不需要再接第三方聚合服务。** 现有 sidecar（`go-music-dl` + 其依赖 `music-lib`）已经内置 12 个来源，其中 8 个实测可搜且可播；线上只是没有全部启用。
+1. **不需要再接第三方聚合服务。** 现有 sidecar（`go-music-dl` + 其依赖 `music-lib`）已经内置 13 个来源，其中 9 个实测可搜且可播；线上只是没有全部启用。
 2. **"结果少"的主因是来源没开够，不是没登录。** 每个上游搜索接口只返回固定一页（常见 10 首，部分 20 首），登录不会让这一页变长。
-3. **唯一值得新增的来源是 Spotify。** 上游 `go-music-dl` v1.1.5 已经接入，`music-lib` 也带完整 provider，搜索走匿名 Web Player、不需要凭据；本仓库固定的 sidecar 子模块版本（v1.1.3-6）还没有它。要接就得先升子模块。
+3. **Spotify 已接入。** 上游 `go-music-dl` v1.1.5 起支持 Spotify，本仓库的 sidecar 子模块已升级到该版本，并补了一层 preview 兜底（见第 5 节）。限制是只给 **30 秒 preview**，完整曲目受 DRM 保护。
 4. **8 个来源一次搜索已经够用，但后端此前有 8 个来源的硬上限**，现在已改为"按 8 个一批并发拉取 → 顺着 sidecar 游标取完 → 合并成结果池 → 后端自己分页"。
 
 ## 2. 各来源实测（本机 sidecar 直测）
@@ -29,6 +29,7 @@
 | `jamendo` | Jamendo (CC) | 0 | 1 | 20 | 20 | 只有英文/CC 曲库，中文查询基本为空 |
 | `soda` | 汽水音乐 | 20（0 可播） | — | — | — | **不配 Cookie/签名时全部不可播**，只能当"看得到播不了" |
 | `apple` | Apple Music | 0（`upstream_error`） | 0 | 0 | 0 | 当前不可用，接口直接报错 |
+| `spotify` | Spotify | — | — | 20 | — | 可搜可播，但只有 30 秒 preview（见第 5 节） |
 
 补充观察：
 
@@ -90,26 +91,48 @@ Cookie 真正买到的是这几类能力（据上游 README 与实际实现）�
 
 接口上限同步放宽：`sources` 最多 16 个（防御性上限），白名单本身由 `OnlineMusic:AllowedSources` 决定。配置槽位在三个 compose 模板与 `.env.example` 中扩到 10 个。
 
-## 5. 想要更多来源：Spotify 接入路径（未执行）
+## 5. Spotify 接入（已执行）
 
-上游 `go-music-dl` 自 v1.1.5 起支持 Spotify：
+### 5.1 做了什么
 
-- `music-lib` 新增 `spotify/` provider（`song.go`、`playlist.go`、`album.go`、`web_player.go`、`toplist.go` 等）。
-- 搜索走匿名 Web Player，**不需要 Client ID/Secret**；官方 API 只在配置了凭据时优先使用。
-- 官方 API 只给 30 秒 preview，完整曲目同样不可得；个人歌单仍需 OAuth。
+1. sidecar 子模块（`go-music-dl`）合并上游 `main`（v1.1.5），`music-lib` 升到 `v1.1.2-0.20261109063824-af5e6d8e0479`，`core.GetAllSourceNames()` 与搜索/专辑/歌单/下载/歌词/解析分支都补上了 `spotify`。
+2. 合并只和私有集成代码有两处真正冲突：`cmd/search-server/main.go`（上游整体搬到 `cmd/music-dl/search_server.go`，取上游版本）和 `core/download.go`（上游用 `Lyric`/`LyricPath` 取代了部分字段，但私有下载接口依赖 `LyricsEmbedded`/`ArtworkEmbedded`，两边字段都保留）。
+3. 上游把 range 探测结构改成只带元数据、写入改走 `WriteRangeTo`，私有 `internal/integrationapi/playback.go` 已跟进。
+4. 新增 `core/spotify_preview.go`：上游取流失败时用 embed 的 `audioPreview.url` 兜底。
 
-本仓库的 sidecar 是固定版本的子模块（`go-music-dl`，v1.1.3-6），`go.mod` 固定 `music-lib v1.1.1-0.20261018010056`，**没有 spotify provider**，`core.GetAllSourceNames()` 里也没有 `spotify`。
+### 5.2 为什么需要 preview 兜底
 
-接入步骤（需要在子模块里做，属于独立变更）：
+上游 `music-lib` 的 `GetDownloadURL` 会解析 `open.spotify.com/embed/track/{id}` 的 `pageProps`，但该响应里的 `releaseDate` 已从字符串变成对象，整个 JSON 反序列化直接失败：
 
-1. `git -C go-music-dl fetch upstream && merge upstream/main`（或 cherry-pick Spotify 相关提交），把 `music-lib` 升到 v1.1.5 对应版本。
-2. 在 `core/service.go` 的 `GetAllSourceNames` / `GetSearchFunc` / 下载 / 歌词 / 解析分支补 `spotify`。
-3. 合并时保护私有集成代码（`internal/integrationapi/`）：搜索响应的字段契约、`maximumSourceCount`、错误码都依赖它。
-4. 本地跑 `go build` 与私有单测，再验证一次 `integration` 模式的真实搜索/播放。
-5. 重新构建 sidecar 镜像；按 AGPL 门禁归档上游 commit、fork commit、镜像 digest 与对应源码地址。
-6. 复核通过后才把 `spotify` 加入 `OnlineMusic:AllowedSources`。
+```text
+spotify track xxx: public embed: json: cannot unmarshal object into Go struct field
+spotifyEmbedEntity.props.pageProps.state.data.entity.releaseDate of type string
+```
 
-在完成上述步骤之前，把 `spotify` 写进白名单只会让 sidecar 返回 `unsupported_source` 警告。
+结果就是"连 30 秒 preview 都拿不到"，而实际上 embed 里 `audioPreview.url` 是存在的。兜底只抓这一个字段、不依赖任何类型，上游修好后首选路径会直接成功，这段兜底自然失效，可以在升级时删除。
+
+### 5.3 能力边界（务必如实告知用户）
+
+| 项目 | 现状 |
+| --- | --- |
+| 搜索 / 专辑 / 歌单 / 榜单 / 歌词 | 可用，匿名 Web Player，不需要 Client ID/Secret |
+| 播放 | **只有 30 秒 preview**，实测 3 组关键词各 10 首全部 resolve 成功、取流返回 `206 audio/mpeg` |
+| 元数据里的时长 | 仍是完整曲目长度，与 30 秒试听不一致，播放器进度条会比实际长 |
+| 完整曲目 | 受 DRM 保护，官方 API 也只有 preview；本项目的 BFF 不碰 DRM 解密 |
+| 个人歌单 | 需要 OAuth，当前集成模式未接 |
+
+实测（本机 `integration` 模式，匿名）：
+
+```text
+Taylor Swift  items=20  resolve 10/10  取流 206 audio/mpeg 2048 bytes
+Jay Chou      items=20  resolve 10/10
+The Weeknd    items=20  resolve 10/10
+```
+
+### 5.4 上线注意
+
+- 加入 `OnlineMusic:AllowedSources`（例如 `.env` 里 `ONLINE_MUSIC_SOURCE_8=spotify`）后，同一关键词会比之前多约 20 行"30 秒试听"。如果不想要这种混排，把该槽位删掉即可，能力仍在。
+- 按 AGPL 门禁，部署时需归档：上游 `c445ddd`（v1.1.5）、fork `f6a93c5`、运行中的镜像 digest 与对应源码地址。
 
 ## 6. 其他候选来源的评估
 
