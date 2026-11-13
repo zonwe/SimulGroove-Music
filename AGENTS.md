@@ -332,6 +332,7 @@ Windows 相关改动还要检查窗口生命周期、托盘释放、快捷键注
 - 在线音乐指标只使用规范操作名、失败类型等低基数标签，不记录搜索词、来源、曲目 ID、账号、Token、Cookie、`streamRef` 或 URL。
 - sidecar 业务调用的熔断**按操作隔离**（`search`/`resolve`/`stream`/`lyrics`/`artwork`/`download` 各自计数），只统计网络错误、超时、HTTP 408/429/5xx 等瞬时失败；404、422 等稳定业务响应不得错误打开熔断。共用单一全局熔断会让一次批量封面失败连坐搜索。
 - sidecar 的状态码是熔断器的输入：4xx 表示"这首曲目没有可用资源"这类稳定结果，5xx 只留给值得重试的故障。把稳定业务结果映射成 5xx 属于契约破坏。
+- `OnlineMusic:AllowedSources` 可以超过 sidecar 的单次上限（8 个来源、单页 50 条）：`OnlineMusicSearchService` 负责分批并发、顺着 sidecar 游标取完每批、按来源交错合并成结果池，并用**自己的**游标分页。sidecar 的游标绑定"关键词 + 那批来源"，禁止直接透传给客户端。新增来源或改分页时同步 [`docs/online_music_sources_research.md`](docs/online_music_sources_research.md) 的实测数据。
 - 只对传输层错误（连接被重置、DNS 失败）做一次重试，且仅在搜索路径上；HTTP 状态响应、业务错误和超时都不重试。
 - 生产环境必须覆盖默认 JWT 密钥；代码和文档中不得加入真实密钥。
 - 数据库文件、WAL/SHM、`bin/` 和 `obj/` 不应纳入功能改动。

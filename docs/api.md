@@ -54,7 +54,7 @@ const String.fromEnvironment(
 | `Audit:RetentionDays` | `90` | 审计日志保留天数，范围 7-3650 |
 | `OnlineMusic:Enabled` | `false` | 是否启用在线音乐搜索；默认关闭 |
 | `OnlineMusic:SidecarBaseUrl` | `http://127.0.0.1:8081` | 仅供 Music.Api 访问的 go-music-dl sidecar 地址 |
-| `OnlineMusic:AllowedSources` | `[]` | 允许搜索的规范来源 ID 白名单 |
+| `OnlineMusic:AllowedSources` | `[]` | 允许搜索的规范来源 ID 白名单；请求最多 16 个，超过 8 个时后端分批并发拉取再合并 |
 | `OnlineMusic:RequestTimeoutSeconds` | `12` | sidecar 搜索请求超时秒数 |
 | `OnlineMusic:HealthCheckTimeoutSeconds` | `3` | 就绪检查访问 sidecar 的超时秒数，运行时限制为 1–10 |
 | `OnlineMusic:CircuitBreakerFailureThreshold` | `5` | 连续瞬时失败达到该次数后打开熔断，运行时限制为 2–20 |
@@ -423,11 +423,13 @@ Development 配置默认启用 `netease`、`kugou`、`kuwo`。生产部署需要
 }
 ```
 
-`sources` 为空时搜索全部允许来源。该接口不要求登录：没有有效 Access Token 时按匿名请求处理并按来源 IP 限流，有效令牌仍按账号 + IP 限流；未认证不会返回 `401`。成功响应包含稳定身份 `provider + trackId`、展示字段、可播放状态和来源级警告。单个来源失败时返回 `200` 且 `partial: true`；整体超时返回 `504 online_music_upstream_timeout`，限流返回 `429 online_music_rate_limited`。
+`sources` 为空时搜索全部允许来源，最多 16 个来源。该接口不要求登录：没有有效 Access Token 时按匿名请求处理并按来源 IP 限流，有效令牌仍按账号 + IP 限流；未认证不会返回 `401`。成功响应包含稳定身份 `provider + trackId`、展示字段、可播放状态和来源级警告。单个来源失败时返回 `200` 且 `partial: true`；全部批次超时返回 `504 online_music_upstream_timeout`，限流返回 `429 online_music_rate_limited`。
 
-`limit` 是单页条数（1 到 `OnlineMusic:MaxResults`）。首屏搜索会对所选来源各请求一次，把结果按来源交错合并后缓存，再用 `nextCursor` 分页返回；把上一页的 `nextCursor` 原样传回即可继续加载，`nextCursor` 为空表示已经到底。游标是 sidecar 内部的短期结果页引用（默认 10 分钟），缓存过期或游标与当前 `query`/`sources` 不匹配时客户端会收到 `200` 空页，应按“没有更多”处理并停止重试。
+`limit` 是单页条数（1 到 `OnlineMusic:MaxResults`）。首屏搜索会按 sidecar 的单次上限把来源切成每批 8 个并发请求，每批再顺着 sidecar 游标取完全部结果页（单页 50 条，最多 4 页），把各批结果按来源交错合并成一个结果池后缓存（默认 60 秒），再用服务自己的 `nextCursor` 分页返回；把上一页的 `nextCursor` 原样传回即可继续加载，翻页只读结果池、不重新回源，`nextCursor` 为空表示已经到底。结果池过期后客户端会收到 `200` 空页，应按“没有更多”处理并停止重试。
 
-上游每个来源的搜索接口只提供一页结果（常见为 10 首，部分来源 20 首），所以单次搜索能命中的总数由“启用来源数量 × 各来源上游页大小”决定，翻页只消费已聚合的结果，不会再次请求上游。搜索结果偏少时应启用更多已审批来源，而不是重复搜索同一来源。
+> 服务层游标是**后端自己的**短期结果池引用。sidecar 的游标绑定单次请求的关键词与那批来源，透传给客户端会让翻页跳到另一组来源上，所以不能直接转发。
+
+上游每个来源的搜索接口只提供一页结果（常见为 10 首，部分来源 20 首），所以单次搜索能命中的总数由“启用来源数量 × 各来源上游页大小”决定，翻页只消费已聚合的结果，不会再次请求上游。搜索结果偏少时应启用更多已审批来源，而不是重复搜索同一来源；各来源的实测可用性与登录要求见 [`online_music_sources_research.md`](online_music_sources_research.md)。
 
 失败响应刻意区分了三种此前会混为一谈的情况，客户端据此给出不同提示：
 
