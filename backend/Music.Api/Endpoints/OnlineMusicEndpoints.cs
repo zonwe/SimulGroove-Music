@@ -8,7 +8,10 @@ namespace Music.Api.Endpoints;
 public static class OnlineMusicEndpoints
 {
     private const int MaxQueryLength = 100;
-    private const int MaxSourceCount = 8;
+
+    // 白名单可以比 sidecar 的单次来源上限（8）更长：搜索服务会分批拉取再合并。
+    // 这里只留一个防御性上限，真正允许的来源仍由 OnlineMusic:AllowedSources 决定。
+    private const int MaxSourceCount = 16;
 
     public static IEndpointRouteBuilder MapOnlineMusicEndpoints(this IEndpointRouteBuilder endpoints)
     {
