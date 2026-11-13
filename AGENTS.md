@@ -75,7 +75,7 @@ SimulGroove Music 是一个面向 Android、Windows、Linux 和 Web 的私人本
 | `web/` | Web 启动页、PWA 资源、Drift worker 和 SQLite WASM | 不要遗漏 `sqlite3.wasm`、`drift_worker.js` 的部署路径 |
 | `backend/Music.Api/` | ASP.NET Core 10 Minimal API + SQLite 后端 | 与 Flutter 主工程是独立构建单元 |
 | `backend/Music.Api/Services/OnlineMusic/` | sidecar 网关、缓存、票据、资源代理、指标和熔断 | 指标标签保持低基数；不得包含搜索词、曲目 ID、Token、Cookie 或 URL |
-| `go-music-dl/` | 固定上游 clone 与私有 JSON sidecar | 集成模式默认仅监听 `127.0.0.1`；搜索私有字段与上游 URL 只进短期内存注册表，不得向公网或 Flutter 暴露 |
+| `go-music-dl/` | 固定上游 clone 与私有 JSON sidecar | 集成模式默认仅监听 `127.0.0.1`；搜索私有字段与上游 URL 只进短期内存注册表，不得向公网或 Flutter 暴露。当前固定在合并上游 v1.1.5 的 `f6a93c5`，另带 `core/spotify_preview.go` 私有兜底（上游修好 embed 字段类型后可删） |
 | `compose.online-music.yml` | `Music.Api` 与 sidecar 的单机容器编排模板 | 只发布 API 端口；sidecar 仅加入 Compose 私有网络并保留必要的外网访问能力 |
 | `compose.online-music.nginx.yml` | 宿主机 Nginx 反向代理的单机编排 | `Music.Api` 只绑定 `127.0.0.1`，公网流量必须经 Nginx；转发头由应用内中间件处理 |
 | `compose.online-music.production.yml` | 只发布 Caddy 80/443 的生产编排 | 与私有 Collector/Prometheus/Alertmanager 链路一起使用；真实域名与证书由部署环境提供 |
