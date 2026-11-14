@@ -67,6 +67,29 @@ Cookie 真正买到的是这几类能力（据上游 README 与实际实现）�
 - Cookie 只在启动时加载：**填完必须重启 sidecar 容器**才生效。
 - 也因此，`soda` 在"未配置签名器"的服务器上基本没有价值，不建议为了凑条数把它放白名单。
 
+### 3.1 网易云 Cookie 必须整份写入，裁字段会静默退化
+
+实测（2026-11-14，VIP 有效期至 2027-05 的账号，sidecar 与生产同版本）：
+
+| 写入 `cookie_entries` 的内容 | eapi 返回 | 取流结果 |
+| --- | --- | --- |
+| 仅 `MUSIC_U` + `__csrf` | `m80x` 主机 + `authSecret`、`cdntag`、`vuutv` | **403（Tengine）** → `stream_unavailable` |
+| `MUSIC_U` + `__csrf` + 单个 `os=pc` | 普通 `?vuutv=` 地址 | `206`，正常无损 |
+| 完整客户端 jar（19 项） | 普通 `?vuutv=` 地址 | `206`，正常无损 |
+
+结论：从浏览器/客户端导出的 Cookie 应**整份**写进 `cookie_entries`。裁成两三个"看起来必需"
+的字段会拿到 `authSecret` 保护的下载型地址，表现为解析成功、取流 403，排查时极易误判成代码 bug。
+
+### 3.2 网易云把 FLAC 流标成 `audio/mpeg`
+
+无损流的响应头是 `Content-Type: audio/mpeg; charset=UTF-8`，但字节头是 `fLaC`。
+sidecar 取流时按字节签名纠正 Content-Type（`core/service.go` 的 `isGenericAudioMime`），
+否则 BFF 原样透传（`OnlineMusicEndpoints` 直接写 `stream.ContentType`）会让客户端按 MP3
+解析无损流，出现 resolve 说 `audio/flac`、取流说 `audio/mpeg` 的自相矛盾。
+
+纠正只对兜底类型生效，反方向不覆盖：带 ID3 头的 FLAC 会被签名先判成 mp3，
+此时必须保留上游声明的 `audio/flac`，否则会把真无损降级成 MP3。
+
 ## 4. 已实现的接入方式
 
 后端从"把客户端给的来源列表原样转发给 sidecar"改为服务层聚合：
