@@ -284,6 +284,23 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
     );
   }
 
+  Future<void> _showTrackSheet(
+    OnlineTrack track,
+    List<OnlineTrack> tracks,
+  ) async {
+    if (_batchBusy) return;
+    await showOnlineTrackActionSheet(
+      context: context,
+      ref: ref,
+      track: track,
+      tracks: tracks,
+      selected: _selectedTrackIds.contains(track.id),
+      onToggleSelection: () => _toggleSelectionFromMenu(track),
+      onOpenCollection: _openCollection,
+      onDownload: (single) => _downloadTracks([single]),
+    );
+  }
+
   void _openCollection(OnlineCollectionRequest request) {
     if (widget.onOpenCollection case final openCollection?) {
       openCollection(request);
@@ -320,106 +337,101 @@ class _OnlineSearchPageState extends ConsumerState<OnlineSearchPage> {
         ref.watch(onlineSearchShowArtworkProvider).value ?? true;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final horizontalPadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            12,
-            horizontalPadding,
-            0,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1040),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) =>
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _query,
-                          builder: (context, value, _) {
-                            final loading =
-                                _controller.state.status ==
-                                OnlineSearchStatus.loading;
-                            final hasQuery = value.text.trim().isNotEmpty;
-                            return TextField(
-                              controller: _query,
-                              enabled: !_batchBusy,
-                              textInputAction: TextInputAction.search,
-                              decoration: InputDecoration(
-                                labelText: '歌曲、专辑或艺术家',
-                                prefixIcon: const Icon(Icons.travel_explore),
-                                suffixIcon: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (value.text.isNotEmpty)
-                                      IconButton(
-                                        tooltip: '清空搜索',
-                                        onPressed: _clearQuery,
-                                        icon: const Icon(Icons.clear),
-                                      ),
-                                    IconButton(
-                                      tooltip: '立即搜索',
-                                      onPressed:
-                                          loading || _batchBusy || !hasQuery
-                                          ? null
-                                          : () => _controller.searchNow(
-                                              _query.text,
-                                            ),
-                                      icon: loading
-                                          ? const SizedBox.square(
-                                              dimension: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                              ),
-                                            )
-                                          : const Icon(Icons.search),
-                                    ),
-                                  ],
+        final horizontalPadding = constraints.maxWidth < 600 ? 8.0 : 12.0;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                10,
+                horizontalPadding,
+                0,
+              ),
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) =>
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _query,
+                      builder: (context, value, _) {
+                        final loading =
+                            _controller.state.status ==
+                            OnlineSearchStatus.loading;
+                        final hasQuery = value.text.trim().isNotEmpty;
+                        return TextField(
+                          controller: _query,
+                          enabled: !_batchBusy,
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            labelText: '歌曲、专辑或艺术家',
+                            prefixIcon: const Icon(Icons.travel_explore),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (value.text.isNotEmpty)
+                                  IconButton(
+                                    tooltip: '清空搜索',
+                                    onPressed: _clearQuery,
+                                    icon: const Icon(Icons.clear),
+                                  ),
+                                IconButton(
+                                  tooltip: '立即搜索',
+                                  onPressed: loading || _batchBusy || !hasQuery
+                                      ? null
+                                      : () =>
+                                            _controller.searchNow(_query.text),
+                                  icon: loading
+                                      ? const SizedBox.square(
+                                          dimension: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.search),
                                 ),
-                              ),
-                              onChanged: _queryChanged,
-                              onSubmitted: _controller.searchNow,
-                            );
-                          },
-                        ),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, _) => OnlineSearchBody(
-                        state: _controller.state,
-                        onRetry: _controller.retry,
-                        onLoadMore: _loadMore,
-                        onPlay: _play,
-                        resolvingTrackIds: _resolvingTrackIds,
-                        selectedTrackIds: _selectedTrackIds,
-                        selectionMode: _selectionMode,
-                        batchBusy: _batchBusy,
-                        downloadProgress: _downloadProgress,
-                        downloadSupported: ref
-                            .watch(onlineTrackDownloaderProvider)
-                            .supported,
-                        showArtwork: showArtwork,
-                        onSelected: _setSelected,
-                        onContextMenuRequested: _showTrackMenu,
-                        onToggleAll: _toggleAll,
-                        onExitSelection: _exitSelection,
-                        onDownload: _downloadSelected,
-                        onCreatePlaylist: _createPlaylistFromSelection,
-                        playbackSupported: ref
-                            .watch(onlineTrackPlaybackProvider)
-                            .supported,
-                      ),
+                              ],
+                            ),
+                          ),
+                          onChanged: _queryChanged,
+                          onSubmitted: _controller.searchNow,
+                        );
+                      },
                     ),
-                  ),
-                ],
               ),
             ),
-          ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => OnlineSearchBody(
+                  state: _controller.state,
+                  horizontalPadding: horizontalPadding,
+                  onRetry: _controller.retry,
+                  onLoadMore: _loadMore,
+                  onPlay: _play,
+                  resolvingTrackIds: _resolvingTrackIds,
+                  selectedTrackIds: _selectedTrackIds,
+                  selectionMode: _selectionMode,
+                  batchBusy: _batchBusy,
+                  downloadProgress: _downloadProgress,
+                  downloadSupported: ref
+                      .watch(onlineTrackDownloaderProvider)
+                      .supported,
+                  showArtwork: showArtwork,
+                  onSelected: _setSelected,
+                  onContextMenuRequested: _showTrackMenu,
+                  onMoreRequested: _showTrackSheet,
+                  onToggleAll: _toggleAll,
+                  onExitSelection: _exitSelection,
+                  onDownload: _downloadSelected,
+                  onCreatePlaylist: _createPlaylistFromSelection,
+                  playbackSupported: ref
+                      .watch(onlineTrackPlaybackProvider)
+                      .supported,
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

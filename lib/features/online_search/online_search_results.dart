@@ -9,6 +9,9 @@ import 'online_track_tile.dart';
 typedef OnlineTrackContextMenuCallback =
     void Function(OnlineTrack track, List<OnlineTrack> tracks, Offset position);
 
+typedef OnlineTrackMoreCallback =
+    void Function(OnlineTrack track, List<OnlineTrack> tracks);
+
 /// 搜索结果主体：按控制器状态渲染空闲/加载/空/错误/数据各分支。
 class OnlineSearchBody extends StatelessWidget {
   const OnlineSearchBody({
@@ -25,11 +28,13 @@ class OnlineSearchBody extends StatelessWidget {
     required this.showArtwork,
     required this.onSelected,
     required this.onContextMenuRequested,
+    required this.onMoreRequested,
     required this.onToggleAll,
     required this.onExitSelection,
     required this.onDownload,
     required this.onCreatePlaylist,
     required this.playbackSupported,
+    this.horizontalPadding = 8.0,
     this.downloadProgress,
   });
 
@@ -43,9 +48,11 @@ class OnlineSearchBody extends StatelessWidget {
   final bool batchBusy;
   final bool downloadSupported;
   final bool showArtwork;
+  final double horizontalPadding;
   final OnlineDownloadProgress? downloadProgress;
   final void Function(OnlineTrack track, bool selected) onSelected;
   final OnlineTrackContextMenuCallback onContextMenuRequested;
+  final OnlineTrackMoreCallback onMoreRequested;
   final ValueChanged<List<OnlineTrack>> onToggleAll;
   final VoidCallback onExitSelection;
   final ValueChanged<List<OnlineTrack>> onDownload;
@@ -80,6 +87,7 @@ class OnlineSearchBody extends StatelessWidget {
     ),
     OnlineSearchStatus.data => _ResultsList(
       state: state,
+      horizontalPadding: horizontalPadding,
       onLoadMore: onLoadMore,
       onPlay: onPlay,
       resolvingTrackIds: resolvingTrackIds,
@@ -91,6 +99,7 @@ class OnlineSearchBody extends StatelessWidget {
       downloadProgress: downloadProgress,
       onSelected: onSelected,
       onContextMenuRequested: onContextMenuRequested,
+      onMoreRequested: onMoreRequested,
       onToggleAll: onToggleAll,
       onExitSelection: onExitSelection,
       onDownload: onDownload,
@@ -100,6 +109,7 @@ class OnlineSearchBody extends StatelessWidget {
     OnlineSearchStatus.partial => _ResultsList(
       state: state,
       partial: true,
+      horizontalPadding: horizontalPadding,
       onLoadMore: onLoadMore,
       onPlay: onPlay,
       resolvingTrackIds: resolvingTrackIds,
@@ -111,6 +121,7 @@ class OnlineSearchBody extends StatelessWidget {
       downloadProgress: downloadProgress,
       onSelected: onSelected,
       onContextMenuRequested: onContextMenuRequested,
+      onMoreRequested: onMoreRequested,
       onToggleAll: onToggleAll,
       onExitSelection: onExitSelection,
       onDownload: onDownload,
@@ -150,6 +161,7 @@ class _LoadingState extends StatelessWidget {
 class _ResultsList extends StatelessWidget {
   const _ResultsList({
     required this.state,
+    required this.horizontalPadding,
     required this.onLoadMore,
     required this.onPlay,
     required this.resolvingTrackIds,
@@ -160,6 +172,7 @@ class _ResultsList extends StatelessWidget {
     required this.showArtwork,
     required this.onSelected,
     required this.onContextMenuRequested,
+    required this.onMoreRequested,
     required this.onToggleAll,
     required this.onExitSelection,
     required this.onDownload,
@@ -171,6 +184,7 @@ class _ResultsList extends StatelessWidget {
 
   final OnlineSearchState state;
   final bool partial;
+  final double horizontalPadding;
   final VoidCallback onLoadMore;
   final ValueChanged<OnlineTrack> onPlay;
   final Set<String> resolvingTrackIds;
@@ -182,6 +196,7 @@ class _ResultsList extends StatelessWidget {
   final OnlineDownloadProgress? downloadProgress;
   final void Function(OnlineTrack track, bool selected) onSelected;
   final OnlineTrackContextMenuCallback onContextMenuRequested;
+  final OnlineTrackMoreCallback onMoreRequested;
   final ValueChanged<List<OnlineTrack>> onToggleAll;
   final VoidCallback onExitSelection;
   final ValueChanged<List<OnlineTrack>> onDownload;
@@ -201,7 +216,12 @@ class _ResultsList extends StatelessWidget {
       onLoadMore: onLoadMore,
       child: SingleChildScrollView(
         key: PageStorageKey<String>('online-search-results-${state.query}'),
-        padding: const EdgeInsetsDirectional.only(end: 16, bottom: 24),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          0,
+          horizontalPadding,
+          20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -231,7 +251,7 @@ class _ResultsList extends StatelessWidget {
               ),
             ],
             if (selectionMode || downloadProgress != null)
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
             if (partial) ...[
               Semantics(
                 liveRegion: true,
@@ -256,7 +276,7 @@ class _ResultsList extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
             ],
             for (final track in state.items) ...[
               OnlineTrackTile(
@@ -269,12 +289,14 @@ class _ResultsList extends StatelessWidget {
                 showArtwork: showArtwork,
                 onContextMenuRequested: (position) =>
                     onContextMenuRequested(track, state.items, position),
+                onMorePressed: () => onMoreRequested(track, state.items),
+                moreEnabled: !batchBusy,
                 onSelected: batchBusy
                     ? null
                     : (selected) => onSelected(track, selected),
                 onPlay: () => onPlay(track),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
             ],
             OnlineLoadMoreFooter(
               hasMore: state.hasMore,
@@ -383,7 +405,7 @@ class OnlineSearchMessage extends StatelessWidget {
     liveRegion: liveRegion,
     child: Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(

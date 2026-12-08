@@ -464,14 +464,14 @@ class _OnlineCollectionPageState extends ConsumerState<OnlineCollectionPage> {
                 else
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
-                      compact ? 16 : 24,
+                      compact ? 8 : 12,
                       0,
-                      compact ? 16 : 24,
+                      compact ? 8 : 12,
                       24,
                     ),
                     sliver: SliverList.separated(
                       itemCount: _tracks.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      separatorBuilder: (_, _) => const SizedBox(height: 4),
                       itemBuilder: (context, index) {
                         final track = _tracks[index];
                         return OnlineTrackTile(

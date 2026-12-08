@@ -5,6 +5,7 @@ import 'package:flutter_music/app/providers.dart';
 import 'package:flutter_music/core/online_music/online_music_repository.dart';
 import 'package:flutter_music/core/online_music/online_track.dart';
 import 'package:flutter_music/core/online_music/online_track_playback.dart';
+import 'package:flutter_music/features/online_search/online_provider_icon.dart';
 import 'package:flutter_music/features/online_search/online_search_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,12 +44,21 @@ void main() {
 
     expect(find.text('Test Song'), findsOneWidget);
     expect(find.textContaining('source-b 暂时不可用'), findsOneWidget);
+    expect(find.textContaining('source-a'), findsNothing);
     expect(find.byTooltip('播放 Test Song'), findsNothing);
+    expect(find.byTooltip('更多操作'), findsOneWidget);
+    final providerIcon = find.byType(OnlineProviderIcon);
+    expect(providerIcon, findsOneWidget);
+    expect(find.byTooltip('音源：source-a'), findsOneWidget);
     final resultsViewport = tester.getRect(find.byType(SingleChildScrollView));
     final resultCard = tester.getRect(
       find.ancestor(of: find.text('Test Song'), matching: find.byType(Card)),
     );
-    expect(resultsViewport.right - resultCard.right, 16);
+    final iconRect = tester.getRect(providerIcon);
+    expect(resultCard.left - resultsViewport.left, 8);
+    expect(resultsViewport.right - resultCard.right, 8);
+    expect(iconRect.center.dx, greaterThan(resultCard.center.dx));
+    expect(iconRect.center.dy, lessThan(resultCard.center.dy));
     await tester.tap(find.text('Test Song'));
     await tester.pumpAndSettle();
     expect(playback.played.single.title, 'Test Song');
@@ -312,6 +322,55 @@ void main() {
     expect(find.text('Song 21'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('宽屏下搜索结果铺满行宽并展示各音源图标且大字体不溢出', (tester) async {
+    tester.view.physicalSize = const Size(1400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          onlineMusicRepositoryProvider.overrideWithValue(
+            const _MultiProviderRepository(),
+          ),
+          onlineTrackPlaybackProvider.overrideWithValue(_FakePlayback()),
+          onlineSearchShowArtworkProvider.overrideWithValue(
+            const AsyncData(true),
+          ),
+        ],
+        child: MaterialApp(
+          theme: ThemeData.dark(useMaterial3: true),
+          home: const MediaQuery(
+            data: MediaQueryData(
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: Scaffold(body: OnlineSearchPage()),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Song');
+    await tester.pump();
+    await tester.tap(find.byTooltip('立即搜索'));
+    await tester.pumpAndSettle();
+
+    final firstCard = tester.getRect(
+      find.ancestor(of: find.text('网易云歌曲'), matching: find.byType(Card)),
+    );
+    expect(firstCard.width, 1376);
+    expect(find.byTooltip('音源：网易云音乐'), findsOneWidget);
+    expect(find.byTooltip('音源：Bilibili'), findsOneWidget);
+    expect(find.byTooltip('音源：Spotify'), findsOneWidget);
+    expect(find.byTooltip('音源：QQ音乐'), findsOneWidget);
+    expect(find.textContaining('netease'), findsNothing);
+    expect(find.textContaining('bilibili'), findsNothing);
+    expect(find.textContaining('spotify'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _EchoRepository implements OnlineMusicSearchRepository {
@@ -505,6 +564,67 @@ class _LongPagedResultRepository implements OnlineMusicSearchRepository {
       nextCursor: firstPage ? 'next-page' : null,
     );
   }
+
+  @override
+  Future<Uint8List?> loadArtwork(OnlineTrack track) async => null;
+
+  @override
+  Future<String?> loadLyrics(OnlineTrack track) async => null;
+
+  @override
+  Future<OnlinePlaybackSource> preparePlayback(OnlineTrack track) =>
+      throw UnimplementedError();
+}
+
+class _MultiProviderRepository implements OnlineMusicSearchRepository {
+  const _MultiProviderRepository();
+
+  @override
+  Future<OnlineMusicSearchResult> search(
+    String query, {
+    String? cursor,
+  }) async => const OnlineMusicSearchResult(
+    items: [
+      OnlineTrack(
+        provider: 'netease',
+        trackId: 'n1',
+        title: '网易云歌曲',
+        artists: ['歌手A'],
+        album: '专辑A',
+        playable: true,
+        capabilities: {'playback'},
+      ),
+      OnlineTrack(
+        provider: 'bilibili',
+        trackId: 'b1',
+        title: 'B站歌曲',
+        artists: ['歌手B'],
+        album: '专辑B',
+        playable: true,
+        capabilities: {'playback'},
+      ),
+      OnlineTrack(
+        provider: 'spotify',
+        trackId: 's1',
+        title: 'Spotify歌曲',
+        artists: ['歌手C'],
+        album: '专辑C',
+        playable: true,
+        capabilities: {'playback'},
+      ),
+      OnlineTrack(
+        provider: 'qq',
+        trackId: 'q1',
+        title: 'QQ歌曲',
+        artists: ['歌手D'],
+        album: '专辑D',
+        playable: true,
+        capabilities: {'playback'},
+      ),
+    ],
+    partial: false,
+    warnings: [],
+  );
 
   @override
   Future<Uint8List?> loadArtwork(OnlineTrack track) async => null;

@@ -167,10 +167,97 @@ void main() {
     expect(scaffold.backgroundColor, Theme.of(context).colorScheme.surface);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('点击行尾更多按钮从底部弹出面板并包含与长按菜单一致的操作', (tester) async {
+    OnlineCollectionRequest? opened;
+    final playback = _FakePlayback();
+    final downloader = _FakeDownloader();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          onlineMusicRepositoryProvider.overrideWithValue(
+            const _ContextMenuRepository(),
+          ),
+          onlineTrackPlaybackProvider.overrideWithValue(playback),
+          onlineTrackDownloaderProvider.overrideWithValue(downloader),
+          onlineSearchShowArtworkProvider.overrideWithValue(
+            const AsyncData(false),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: OnlineSearchPage(
+              onOpenCollection: (request) => opened = request,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Song');
+    await tester.pump();
+    await tester.tap(find.byTooltip('立即搜索'));
+    await tester.pumpAndSettle();
+
+    await _openSheet(tester);
+    expect(playback.played, isEmpty);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('歌手：Artist A、Artist B'), findsOneWidget);
+    expect(find.text('专辑：Test Album'), findsOneWidget);
+    expect(find.text('查看封面'), findsOneWidget);
+    expect(find.text('选中'), findsOneWidget);
+    expect(find.text('下载单曲'), findsOneWidget);
+
+    await tester.tap(find.text('歌手：Artist A、Artist B'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Artist A'), findsOneWidget);
+    expect(find.text('Artist B'), findsOneWidget);
+    await tester.tap(find.text('Artist B'));
+    await tester.pumpAndSettle();
+    expect(opened?.kind, OnlineCollectionKind.artist);
+    expect(opened?.value, 'Artist B');
+
+    await _openSheet(tester);
+    await tester.tap(find.text('专辑：Test Album'));
+    await tester.pumpAndSettle();
+    expect(opened?.kind, OnlineCollectionKind.album);
+    expect(opened?.value, 'Test Album');
+
+    await _openSheet(tester);
+    await tester.tap(find.text('查看封面'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('关闭封面'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭封面'));
+    await tester.pumpAndSettle();
+
+    await _openSheet(tester);
+    await tester.tap(find.text('选中'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsOneWidget);
+
+    await _openSheet(tester);
+    expect(find.text('取消选中'), findsOneWidget);
+    await tester.tap(find.text('取消选中'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNothing);
+
+    await _openSheet(tester);
+    await tester.tap(find.text('下载单曲'));
+    await tester.pumpAndSettle();
+    expect(downloader.downloaded.single.trackId, 'menu-track');
+    expect(playback.played, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Future<void> _openMenu(WidgetTester tester) async {
   await tester.tap(find.text('Menu Song'), buttons: kSecondaryButton);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSheet(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('更多操作'));
   await tester.pumpAndSettle();
 }
 
@@ -268,6 +355,30 @@ class _UnsupportedDownloader implements OnlineTrackDownloader {
     List<OnlineTrack> tracks, {
     void Function(OnlineDownloadProgress progress)? onProgress,
   }) => throw UnimplementedError();
+}
+
+class _FakeDownloader implements OnlineTrackDownloader {
+  final downloaded = <OnlineTrack>[];
+  final OnlineDownloadDestination _destination =
+      const OnlineDownloadDestination(uri: 'test://downloads', label: '测试下载目录');
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<OnlineDownloadDestination?> chooseDestination() async => _destination;
+
+  @override
+  Future<OnlineDownloadDestination?> destination() async => _destination;
+
+  @override
+  Future<OnlineDownloadBatchResult> downloadAll(
+    List<OnlineTrack> tracks, {
+    void Function(OnlineDownloadProgress progress)? onProgress,
+  }) async {
+    downloaded.addAll(tracks);
+    return OnlineDownloadBatchResult(downloaded: tracks, failures: const []);
+  }
 }
 
 class _FakePlayback implements OnlineTrackPlayback {
