@@ -10,6 +10,8 @@
 
 2026-11-02：在线搜索免登录、搜索游标分页、客户端固定正式后端与自动检查/自动下载拆分上线；同步链路修复跨设备歌单重复曲目主键冲突，曲目匹配并列时按时长决胜，删除墓碑会撤回全部同内容副本。版本号推进到 `1.2.0+5`，发布说明见 [v1.2.0](docs/releases/v1.2.0.md)。本地已通过 `dart format`、`flutter analyze`（0 问题）、232 项 Flutter 测试、88 项后端测试、Windows Release 构建、Inno Setup 安装器编译、三个 ABI 的 Android Release APK（固定发布密钥签名校验）与 Web Release 构建。GitHub Release 工作流已由 `v1.2.0` tag 实际跑通（[run 41471721344](https://github.com/zonwe/SimulGroove-Music/actions/runs/41471721344)），[v1.2.0](https://github.com/zonwe/SimulGroove-Music/releases/tag/v1.2.0) 已发布安装器、便携包、三个 ABI APK、`latest.json` 与 `SHA256SUMS.txt`；回读清单为 `1.2.0+5`，资产地址与 Release 文件名一致，真实设备上的应用内升级仍待验收。
 
+2026-12-08：在线搜索结果行铺满宽度并收紧行距、右上角以矢量音源图标替代文字、行尾三点按钮弹出底部操作面板，同时纳入后端多来源分批聚合分页、Spotify 30 秒试听兜底与无损流 Content-Type 修正。版本号推进到 `1.3.0+6`，发布说明见 [v1.3.0](docs/releases/v1.3.0.md)。本地已通过 `dart format`、`flutter analyze`（0 问题）与 235 项 Flutter 测试；Windows 安装包与 Android APK 发布资产由 `.github/workflows/release.yml` 在 `v1.3.0` tag 上构建。
+
 ## 当前功能
 
 - Android：通过系统目录选择器授权一个或多个音乐文件夹并递归扫描，也可选择扫描整台设备；支持后台播放、媒体通知、锁屏/耳机媒体控制与音频焦点。
